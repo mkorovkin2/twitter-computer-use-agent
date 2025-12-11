@@ -1,0 +1,5 @@
+build a simple computer use agent using gemini's 2.5 computer use model. research online how to do this before doing it.
+
+its task will be to scroll twitter and comment on posts. write it with this intent. keep it simple, do not overcomplicate. ensure it is robust, and fault tolerant.
+
+the computer use agent should basically open a browser (which is already logged in), and then should take iterate screenshots while occasionally scrolling. in these screenshots, it should analyze post content, and determine which ones are relevant to the user's focus (the user will define focus as an env variable). then it should construct comments with LLM call, and then execute clicks to post the comment and then go back to the feed to scroll more.

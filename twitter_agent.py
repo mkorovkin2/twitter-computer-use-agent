@@ -13,6 +13,11 @@ import io
 import hashlib
 import pyautogui
 
+# Disable pyautogui failsafe (moving mouse to corner won't stop it)
+pyautogui.FAILSAFE = False
+# Set a small pause between pyautogui commands
+pyautogui.PAUSE = 0.1
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -416,7 +421,34 @@ Return ONLY the comment text, nothing else."""
             logger.error("   → Screen Recording → Enable for Terminal\n")
             return False
         
-        logger.info("✅ Mouse/Keyboard Control: Ready (using pyautogui)")
+        # Test pyautogui mouse control
+        logger.info("Testing mouse/keyboard control...")
+        try:
+            # Get current position
+            current_pos = pyautogui.position()
+            logger.info(f"Current mouse position: {current_pos}")
+            
+            # Try to move mouse slightly
+            pyautogui.moveRel(1, 1)
+            time.sleep(0.1)
+            new_pos = pyautogui.position()
+            
+            if current_pos == new_pos:
+                logger.error("❌ Mouse/Keyboard Control: DISABLED")
+                logger.error("\n⚠️  PERMISSION REQUIRED:")
+                logger.error("   System Preferences → Security & Privacy → Privacy")
+                logger.error("   → Accessibility → Enable for Terminal")
+                logger.error("   → Accessibility → Enable for Python")
+                logger.error("\n   After enabling, RESTART TERMINAL!\n")
+                return False
+            else:
+                logger.info("✅ Mouse/Keyboard Control: Working")
+                # Move back
+                pyautogui.moveRel(-1, -1)
+        except Exception as e:
+            logger.error(f"❌ Mouse/Keyboard test failed: {e}")
+            logger.error("   Grant Accessibility permission to Terminal/Python and restart Terminal")
+            return False
         
         return True
     
