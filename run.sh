@@ -44,7 +44,7 @@ echo ""
 echo "🚀 Starting Twitter agent..."
 echo "   Press Ctrl+C to stop at any time"
 echo ""
-python twitter_agent.py
+python main.py
 
 # Deactivate virtual environment
 deactivate
