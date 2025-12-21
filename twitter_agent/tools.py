@@ -131,6 +131,25 @@ def get_tools(screen_width: int, screen_height: int) -> List[Dict]:
                 "properties": {},
                 "required": []
             }
+        },
+        {
+            "type": "custom",
+            "name": "generate_reply",
+            "description": (
+                "Generate a thoughtful reply to a tweet using AI. "
+                "Provide the tweet text and get back a ready-to-post reply. "
+                "The reply will be genuine, conversational, and under 280 characters."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "post_text": {
+                        "type": "string",
+                        "description": "The full text of the tweet to reply to"
+                    }
+                },
+                "required": ["post_text"]
+            }
         }
     ]
 

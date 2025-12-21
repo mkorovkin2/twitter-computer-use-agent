@@ -11,6 +11,7 @@ from .state import CommentedPostsState
 from .permissions import check_permissions
 from .computer import execute_computer_tool
 from .tools import get_tools, BETA_FLAGS, DEFAULT_MODEL
+from .reply_generator import generate_reply as generate_reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -333,6 +334,21 @@ Work systematically and verify each step before moving on.""",
                                     "type": "text",
                                     "text": "No cached actions yet. Use cache_action to store UI element locations."
                                 }]
+                        elif block.name == "generate_reply":
+                            post_text = block.input.get("post_text", "")
+                            try:
+                                generated_reply = generate_reply_text(post_text, self.user_focus)
+                                logger.info(f"Generated reply: {generated_reply}")
+                                result = [{
+                                    "type": "text",
+                                    "text": f"Generated reply:\n{generated_reply}\n\nUse the computer tool to type this reply in the text field."
+                                }]
+                            except Exception as e:
+                                logger.error(f"Failed to generate reply: {e}")
+                                result = [{
+                                    "type": "text",
+                                    "text": f"Failed to generate reply: {e}. Please compose a reply manually."
+                                }]
                         else:
                             logger.warning(f"Unknown tool: {block.name}")
                             result = [{
@@ -450,18 +466,20 @@ Guidelines for post interaction:
 3. For each relevant post:
    a. Use check_commented tool to see if you've already commented on it
    b. If already commented, skip to next post
-   c. If not commented yet, proceed:
-      - Click the reply button below the post
-      - Compose a thoughtful comment directly (under 280 chars)
-      - Make it genuine, conversational, and add value to the discussion
-      - Stay on topic with "{self.user_focus}"
-      - Don't use hashtags unless very relevant
-      - Be positive and constructive
-      - Type the comment in the text field
-      - Click the Post/Reply button
-      - Use mark_commented tool to record that you commented
+   c. If not commented yet, YOU MUST proceed with these steps:
+      - Click the reply icon (speech bubble) BELOW the post text
+      - Call generate_reply tool with the post text to get a reply
+      - Use computer type action with the generated reply
+      - Call mark_commented tool to record that you commented
 4. After evaluating all visible posts, scroll down to see more
 5. Repeat the process
+
+MANDATORY: After check_commented returns "No", you MUST immediately:
+1. Click the reply icon
+2. Call generate_reply
+3. Type the reply
+4. Call mark_commented
+Do NOT skip these steps or move to the next iteration without completing them.
 
 Error Recovery Guidelines:
 If an action doesn't work as expected:
@@ -470,10 +488,25 @@ If an action doesn't work as expected:
 3. Try a different approach (different coordinates, different action, etc.)
 4. If you're stuck after 3 attempts, move on to a different post
 
+CRITICAL - Clicking on posts vs profiles:
+- DO NOT click on profile pictures (circular images on the left side of posts)
+- DO NOT click on usernames/handles (text like "@username" near the top of posts)
+- Clicking on profiles will navigate away from the feed - AVOID THIS
+- To reply to a post, click the REPLY/COMMENT ICON (speech bubble) which is BELOW the post text
+- The reply icon is in the row of action icons (reply, retweet, like, share) under each post
+- The reply icon is typically the LEFTMOST icon in that row, looks like a speech bubble
+
+Twitter/X post layout (top to bottom):
+1. Profile picture (LEFT) + Username + Handle + Time (TOP) - DO NOT CLICK HERE
+2. Post text content (MIDDLE AREA) - Safe to read, but click reply icon instead
+3. Media/images if any
+4. Action icons row: [Reply bubble] [Retweet] [Like heart] [Share] - CLICK REPLY BUBBLE HERE
+
 Common issues and solutions:
-- Can't find reply button coordinates: Look for the speech bubble icon below posts, usually at left side
-- Click missed the target: Try clicking slightly different coordinates
-- Text field not active: Click the text field first before typing
+- Accidentally clicking profiles: The profile pic is on the LEFT side - click MORE TO THE RIGHT and BELOW
+- Can't find reply button: Look for speech bubble icon in the action row BELOW the post text
+- Click missed the target: The reply icon is small - aim for its center carefully
+- Text field not active: Click directly in the text field area before typing
 - Post button not found: Look for blue "Post" or "Reply" button, usually bottom-right of compose area
 
 Important behavioral notes:
@@ -486,6 +519,20 @@ Important behavioral notes:
 - Scroll gradually to avoid missing content
 - Don't scroll too frequently - process visible posts first
 - You can use get_progress tool to check your statistics anytime
+
+RECOVERY - If you accidentally navigate to a profile page:
+- You will see a profile header with large profile picture, bio, follower counts
+- Use the browser back button OR click the left arrow (back arrow) at the top left
+- Cache the back button location using cache_action for quick recovery next time
+- After returning to feed, take a screenshot to confirm you're back
+- Resume from where you left off
+
+Coordinate calibration tips:
+- Twitter/X posts have profile pics ~50px from left edge
+- The reply icon is usually ~80-120px from left edge, in the action row
+- Action row is typically 30-50px below the last line of post text
+- When in doubt, aim for the CENTER-RIGHT of the post area, not the left side
+- If clicks keep hitting profiles, shift your x-coordinate RIGHT by 50-100px
 
 Work until the time limit is reached. I will notify you when to stop."""
 

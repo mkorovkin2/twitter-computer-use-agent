@@ -99,10 +99,13 @@ def execute_computer_tool(tool_input: dict, scroll_counter: dict, actions_cache:
         x = tool_input.get("coordinate", [0, 0])[0]
         y = tool_input.get("coordinate", [0, 0])[1]
         try:
+            logger.info(f"[CLICK] Executing click at ({x}, {y})...")
             pyautogui.click(x, y)
+            logger.info(f"[CLICK] Click executed at ({x}, {y})")
             time.sleep(0.5)
             # Take screenshot after click to show result
             screenshot_b64 = take_screenshot()
+            logger.info("[CLICK] Screenshot captured after click")
             return [
                 {"type": "text", "text": f"Clicked at ({x}, {y})"},
                 {
@@ -115,24 +118,34 @@ def execute_computer_tool(tool_input: dict, scroll_counter: dict, actions_cache:
                 }
             ]
         except Exception as e:
+            logger.error(f"[CLICK] Failed: {e}")
             return [{"type": "text", "text": f"Click failed: {e}"}]
 
     elif action == "type":
         text = tool_input.get("text", "")
         try:
-            # Wait 1 second before typing to ensure text box is fully loaded
-            time.sleep(1)
+            # Wait before typing to ensure text box is fully loaded and focused
+            logger.info("[TYPE] Waiting 2 seconds for text box to be ready...")
+            time.sleep(2)
+
+            logger.info(f"[TYPE] Starting to type {len(text)} characters...")
             # Use pyautogui.write for typing with realistic intervals
             pyautogui.write(text, interval=0.02)
+            logger.info("[TYPE] Finished typing text")
+
             time.sleep(0.5)
 
-            # Wait 1 second then submit with cmd+enter
-            time.sleep(1)
+            # Wait then submit with cmd+enter
+            logger.info("[TYPE] Waiting 1.5 seconds before submitting...")
+            time.sleep(1.5)
+            logger.info("[TYPE] Pressing cmd+enter to submit...")
             pyautogui.hotkey('command', 'Return')
-            time.sleep(0.5)
+            logger.info("[TYPE] Submitted. Waiting for UI to update...")
+            time.sleep(1)
 
             # Take screenshot after typing and submitting
             screenshot_b64 = take_screenshot()
+            logger.info("[TYPE] Captured post-submit screenshot")
             return [
                 {"type": "text", "text": f"Typed and submitted: {text[:100]}..."},
                 {
@@ -145,6 +158,7 @@ def execute_computer_tool(tool_input: dict, scroll_counter: dict, actions_cache:
                 }
             ]
         except Exception as e:
+            logger.error(f"[TYPE] Failed: {e}")
             return [{"type": "text", "text": f"Typing failed: {e}"}]
 
     elif action == "key":
@@ -176,12 +190,15 @@ def execute_computer_tool(tool_input: dict, scroll_counter: dict, actions_cache:
     elif action == "scroll":
         amount = tool_input.get("amount", 5)
         try:
+            logger.info(f"[SCROLL] Starting scroll by {amount} units...")
             # Take before screenshot to compare
             before_screenshot = take_screenshot()
             before_hash = hash_screenshot(before_screenshot) if before_screenshot else None
 
             # Perform scroll
+            logger.info(f"[SCROLL] Executing pyautogui.scroll({-amount * 100})...")
             pyautogui.scroll(-amount * 100)
+            logger.info("[SCROLL] Scroll executed, waiting for content to load...")
             time.sleep(1.5)  # Longer wait for content to load
 
             # Take after screenshot
