@@ -53,17 +53,21 @@ def press_key(key: str) -> None:
         logger.error(f"Failed to press key: {e}")
 
 
-def execute_computer_tool(tool_input: dict, scroll_counter: dict) -> list:
+def execute_computer_tool(tool_input: dict, scroll_counter: dict, actions_cache: dict = None) -> list:
     """
     Execute a computer use tool action and return results.
 
     Args:
         tool_input: Dictionary with 'action' and action-specific parameters
         scroll_counter: Dictionary with 'count' key to track scrolls
+        actions_cache: Dictionary to cache UI element locations for reuse
 
     Returns:
         List of content blocks (text + screenshot if applicable)
     """
+    if actions_cache is None:
+        actions_cache = {}
+
     action = tool_input.get("action")
 
     if action == "screenshot":
@@ -116,13 +120,21 @@ def execute_computer_tool(tool_input: dict, scroll_counter: dict) -> list:
     elif action == "type":
         text = tool_input.get("text", "")
         try:
+            # Wait 1 second before typing to ensure text box is fully loaded
+            time.sleep(1)
             # Use pyautogui.write for typing with realistic intervals
             pyautogui.write(text, interval=0.02)
             time.sleep(0.5)
-            # Take screenshot after typing
+
+            # Wait 1 second then submit with cmd+enter
+            time.sleep(1)
+            pyautogui.hotkey('command', 'Return')
+            time.sleep(0.5)
+
+            # Take screenshot after typing and submitting
             screenshot_b64 = take_screenshot()
             return [
-                {"type": "text", "text": f"Typed: {text[:100]}..."},
+                {"type": "text", "text": f"Typed and submitted: {text[:100]}..."},
                 {
                     "type": "image",
                     "source": {

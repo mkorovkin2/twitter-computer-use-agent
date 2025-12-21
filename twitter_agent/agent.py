@@ -37,6 +37,9 @@ class TwitterAgent:
         self.posts_processed_count = 0
         self.last_scroll_screenshot_hash = None
 
+        # Actions cache for storing UI element locations
+        self.actions_cache = {}
+
         # For backwards compatibility with tests
         self.commented_posts = self.state.commented_posts
 
@@ -194,14 +197,22 @@ Work systematically and verify each step before moving on.""",
                 response = self.client.beta.messages.create(**api_params)
 
                 # Log Claude's response with clear formatting
+                logger.info("-" * 40)
+                logger.info("CLAUDE OUTPUT:")
+                logger.info("-" * 40)
                 for block in response.content:
                     if hasattr(block, 'type') and block.type == "thinking":
-                        logger.debug(f"Claude thinking: {block.thinking[:500]}...")
+                        logger.info("[THINKING]")
+                        for line in block.thinking.split('\n'):
+                            logger.info(f"  | {line}")
+                    elif hasattr(block, 'type') and block.type == "tool_use":
+                        logger.info(f"[TOOL_USE] {block.name}")
+                        logger.info(f"  Input: {block.input}")
                     elif hasattr(block, 'text') and block.text:
-                        # Format Claude's response with indentation
-                        logger.info("Claude Response:")
+                        logger.info("[TEXT RESPONSE]")
                         for line in block.text.split('\n'):
                             logger.info(f"  {line}")
+                logger.info("-" * 40)
 
                 # Add Claude's response to conversation
                 messages.append({
@@ -227,7 +238,7 @@ Work systematically and verify each step before moving on.""",
 
                         # Handle different tool types
                         if block.name == "computer":
-                            result = execute_computer_tool(block.input, scroll_counter)
+                            result = execute_computer_tool(block.input, scroll_counter, self.actions_cache)
                         elif block.name == "check_commented":
                             post_text = block.input.get("post_text", "")
                             already_commented = self.state.has_commented(post_text)
@@ -263,12 +274,79 @@ Work systematically and verify each step before moving on.""",
 - Current iteration: {iteration}
 - Time remaining: {remaining_time:.1f} minutes"""
                             }]
+                        elif block.name == "cache_action":
+                            action_name = block.input.get("action_name", "")
+                            x = block.input.get("x", 0)
+                            y = block.input.get("y", 0)
+                            if action_name:
+                                self.actions_cache[action_name] = (x, y)
+                                logger.info(f"Cached action '{action_name}' at ({x}, {y})")
+                                result = [{
+                                    "type": "text",
+                                    "text": f"Cached '{action_name}' at ({x}, {y}). Use use_cached_action to click it."
+                                }]
+                            else:
+                                result = [{
+                                    "type": "text",
+                                    "text": "Error: action_name is required"
+                                }]
+                        elif block.name == "use_cached_action":
+                            from .screenshot import take_screenshot
+                            action_name = block.input.get("action_name", "")
+                            if action_name in self.actions_cache:
+                                x, y = self.actions_cache[action_name]
+                                try:
+                                    import pyautogui
+                                    pyautogui.click(x, y)
+                                    time.sleep(0.5)
+                                    logger.info(f"Clicked cached '{action_name}' at ({x}, {y})")
+                                    screenshot_b64 = take_screenshot()
+                                    result = [
+                                        {"type": "text", "text": f"Clicked cached '{action_name}' at ({x}, {y}). Verify the screenshot - if wrong location, recache with correct coordinates."},
+                                        {
+                                            "type": "image",
+                                            "source": {
+                                                "type": "base64",
+                                                "media_type": "image/png",
+                                                "data": screenshot_b64
+                                            }
+                                        }
+                                    ]
+                                except Exception as e:
+                                    result = [{"type": "text", "text": f"Click cached failed: {e}"}]
+                            else:
+                                available = list(self.actions_cache.keys()) if self.actions_cache else []
+                                result = [{
+                                    "type": "text",
+                                    "text": f"No cached location for '{action_name}'. Available: {available}. Use cache_action to store it first."
+                                }]
+                        elif block.name == "list_cached_actions":
+                            if self.actions_cache:
+                                cached_list = [f"  - {name}: ({x}, {y})" for name, (x, y) in self.actions_cache.items()]
+                                logger.info(f"Cached actions: {self.actions_cache}")
+                                result = [{
+                                    "type": "text",
+                                    "text": "Cached action locations:\n" + "\n".join(cached_list)
+                                }]
+                            else:
+                                result = [{
+                                    "type": "text",
+                                    "text": "No cached actions yet. Use cache_action to store UI element locations."
+                                }]
                         else:
                             logger.warning(f"Unknown tool: {block.name}")
                             result = [{
                                 "type": "text",
                                 "text": f"Unknown tool: {block.name}"
                             }]
+
+                        # Log tool result
+                        logger.info(f"[TOOL_RESULT] {block.name}")
+                        for item in result:
+                            if item.get("type") == "text":
+                                logger.info(f"  Result: {item.get('text', '')[:200]}")
+                            elif item.get("type") == "image":
+                                logger.info("  Result: [screenshot captured]")
 
                         tool_results.append({
                             "type": "tool_result",
